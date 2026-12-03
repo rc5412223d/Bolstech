@@ -22,12 +22,13 @@ import dev.bols.bolstech.block.TechNodeBlock;
 import dev.bols.bolstech.block.entity.TechNodeBlockEntity;
 
 public final class TechNetworks {
-    private static final int MAX_CABLES_PER_SEARCH = 256, MAX_PIPES_PER_NETWORK = 128, MAX_INVENTORIES_PER_NETWORK = 64;
+    private static final int MAX_CABLES_PER_NETWORK = 256, MAX_PIPES_PER_NETWORK = 128, MAX_INVENTORIES_PER_NETWORK = 64;
     private static final int MAX_ENERGY_PER_PASS = 600, MAX_ENERGY_PER_CONSUMER = 40;
     private static final long ITEM_TRANSFER_COOLDOWN = 20L, WIRELESS_TIMEOUT = 2L;
     private static final Map<Level, Map<String, Map<Long, Long>>> ACTIVE_TRANSMITTERS = new WeakHashMap<>();
     private static final Map<Level, Map<Long, Long>> LAST_ITEM_TRANSFER = new WeakHashMap<>();
     private static final Map<Level, Map<Long, Integer>> NEXT_OUTPUT_INDEX = new WeakHashMap<>();
+    private static final Map<Level, Map<Long, Integer>> NEXT_ENERGY_CONSUMER_INDEX = new WeakHashMap<>();
     private TechNetworks() {}
 
     public static synchronized void pulseWireless(Level level, BlockPos pos, String channel, boolean active) {
@@ -85,7 +86,7 @@ public final class TechNetworks {
                 if (level.getBlockState(next).is(ModBlocks.ENERGY_CABLE)) {
                     long cableId = next.asLong();
                     if (!visitedCables.contains(cableId)) {
-                        if (visitedCables.size() >= MAX_CABLES_PER_SEARCH) {
+                        if (visitedCables.size() >= MAX_CABLES_PER_NETWORK) {
                             networkTooLarge = true;
                             break search;
                         }
@@ -99,10 +100,16 @@ public final class TechNetworks {
         }
         if (networkTooLarge) return;
 
+        if (consumers.isEmpty()) return;
+        long sourceId = source.getBlockPos().asLong();
+        Map<Long, Integer> cursors = NEXT_ENERGY_CONSUMER_INDEX.computeIfAbsent(level, ignored -> new HashMap<>());
+        int cursor = Math.floorMod(cursors.getOrDefault(sourceId, 0), consumers.size());
         int transferred = 0;
-        for (BlockPos consumerPos : consumers) {
+        for (int offset = 0; offset < consumers.size(); offset++) {
             if (transferred >= MAX_ENERGY_PER_PASS || source.getEnergy() <= 0) break;
-            transferred += transferToConsumer(level, consumerPos, source);
+            int index = (cursor + offset) % consumers.size();
+            transferred += transferToConsumer(level, consumers.get(index), source);
+            if (transferred > 0) cursors.put(sourceId, (index + 1) % consumers.size());
         }
     }
 
