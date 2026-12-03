@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "bolstech",
+  "version": "${version}",
+  "name": "BolsTech",
+  "description": "Integrated item logistics, energy networks and wireless redstone for Fabric 26.3.",
+  "authors": ["Bols"],
+  "contact": {
+    "sources": "https://github.com/rc5412223/Bolstech"
+  },
+  "license": "CC0-1.0",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.bols.bolstech.BolsTech"]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": ">=0.167.0+26.3"
+  }
+}

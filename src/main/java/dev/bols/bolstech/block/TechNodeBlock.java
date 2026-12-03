@@ -1,0 +1,128 @@
+package dev.bols.bolstech.block;
+
+import org.jetbrains.annotations.Nullable;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import dev.bols.bolstech.block.entity.ModBlockEntities;
+import dev.bols.bolstech.block.entity.TechNodeBlockEntity;
+import dev.bols.bolstech.network.TechNetworks;
+
+public final class TechNodeBlock extends BaseEntityBlock {
+    public enum Mode { ITEM_PIPE, ENERGY_CABLE, GENERATOR, BATTERY, TRANSMITTER, RECEIVER }
+    private final Mode mode;
+
+    public TechNodeBlock(Mode mode, Properties properties) {
+        super(properties);
+        this.mode = mode;
+    }
+
+    public Mode getMode() { return mode; }
+
+    @Nullable
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new TechNodeBlockEntity(pos, state);
+    }
+
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
+        Level level, BlockState state, BlockEntityType<T> type
+    ) {
+        return createTickerHelper(type, ModBlockEntities.TECH_NODE, TechNodeBlockEntity::tick);
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(
+        BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit
+    ) {
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        if (!(level.getBlockEntity(pos) instanceof TechNodeBlockEntity node)) return InteractionResult.PASS;
+
+        ItemStack held = player.getMainHandItem();
+        switch (mode) {
+            case GENERATOR -> {
+                if (held.is(ItemTags.COALS)) {
+                    if (node.addFuel(1600)) {
+                        held.consume(1, player);
+                        player.sendSystemMessage(Component.literal("BolsTech：已加入燃料 1600 ticks。"));
+                    } else {
+                        player.sendSystemMessage(Component.literal("BolsTech：燃料槽已滿。"));
+                    }
+                } else {
+                    player.sendSystemMessage(Component.literal(
+                        "發電機｜能源 " + node.getEnergy() + " / " +
+                        TechNodeBlockEntity.GENERATOR_CAPACITY + " EU｜燃料 " + node.getFuelTicks() + " ticks"
+                    ));
+                }
+            }
+            case BATTERY -> player.sendSystemMessage(Component.literal(
+                "能源電池｜" + node.getEnergy() + " / " + TechNodeBlockEntity.BATTERY_CAPACITY + " EU"
+            ));
+            case ITEM_PIPE -> {
+                if (player.isShiftKeyDown()) {
+                    if (held.isEmpty()) {
+                        node.setFilterItem("");
+                        player.sendSystemMessage(Component.literal("物品管道：已清除過濾器。"));
+                    } else {
+                        node.setFilterItem(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).toString());
+                        player.sendSystemMessage(Component.literal("物品管道：過濾項目已設為 " + held.getHoverName().getString()));
+                    }
+                } else {
+                    player.sendSystemMessage(Component.literal(node.getFilterItem().isEmpty()
+                        ? "物品管道：無過濾限制。潛行並手持物品右鍵可設定。"
+                        : "物品管道過濾項目：" + node.getFilterItem()));
+                }
+            }
+            case ENERGY_CABLE -> player.sendSystemMessage(Component.literal("能源線：連接發電機與電池即可傳輸能源。"));
+            case TRANSMITTER -> {
+                if (player.isShiftKeyDown()) {
+                    node.cycleChannel();
+                    player.sendSystemMessage(Component.literal("發射器頻道：" + node.getChannel()));
+                } else {
+                    node.setActive(!node.isActive());
+                    player.sendSystemMessage(Component.literal(
+                        "無線發射器：" + node.getChannel() + "｜" + (node.isActive() ? "已啟動" : "已關閉")
+                    ));
+                }
+            }
+            case RECEIVER -> {
+                if (player.isShiftKeyDown()) node.cycleChannel();
+                player.sendSystemMessage(Component.literal(
+                    "無線接收器：" + node.getChannel() + "｜" +
+                    (TechNetworks.isWirelessActive(level, node.getChannel()) ? "收到訊號" : "沒有訊號")
+                ));
+            }
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
+    public boolean isSignalSource(BlockState state) {
+        return mode == Mode.RECEIVER;
+    }
+
+    @Override
+    public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        if (mode == Mode.RECEIVER &&
+            level.getBlockEntity(pos) instanceof TechNodeBlockEntity node &&
+            level instanceof Level world &&
+            TechNetworks.isWirelessActive(world, node.getChannel())) {
+            return 15;
+        }
+        return 0;
+    }
+}

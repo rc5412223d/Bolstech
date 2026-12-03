@@ -1,0 +1,8 @@
+{
+  "block.bolstech.item_pipe": "Item Pipe",
+  "block.bolstech.energy_cable": "Energy Cable",
+  "block.bolstech.generator": "Coal Generator",
+  "block.bolstech.battery": "Energy Battery",
+  "block.bolstech.wireless_transmitter": "Wireless Redstone Transmitter",
+  "block.bolstech.wireless_receiver": "Wireless Redstone Receiver"
+}
