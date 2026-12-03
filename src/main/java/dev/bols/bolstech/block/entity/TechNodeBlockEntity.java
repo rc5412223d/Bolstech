@@ -17,6 +17,8 @@ public final class TechNodeBlockEntity extends BlockEntity {
     private static final int MAX_FUEL_TICKS = 72_000;
     private static final String[] CHANNELS = {"main", "alpha", "beta", "gamma"};
     private int energy, fuelTicks;
+    public enum PipeRole { AUTO, INPUT, OUTPUT }
+    private PipeRole pipeRole = PipeRole.AUTO;
     private String channel = "main", filterItem = "";
     private boolean active, previousWirelessSignal;
     private long ticks;
@@ -33,6 +35,15 @@ public final class TechNodeBlockEntity extends BlockEntity {
     public String getChannel() { return channel; }
     public boolean isActive() { return active; }
     public String getFilterItem() { return filterItem; }
+    public PipeRole getPipeRole() { return pipeRole; }
+    public void cyclePipeRole() {
+        pipeRole = switch (pipeRole) {
+            case AUTO -> PipeRole.INPUT;
+            case INPUT -> PipeRole.OUTPUT;
+            case OUTPUT -> PipeRole.AUTO;
+        };
+        setChanged();
+    }
 
     public boolean addFuel(int ticksToAdd) {
         if (getMode() != TechNodeBlock.Mode.GENERATOR || ticksToAdd <= 0 || fuelTicks >= MAX_FUEL_TICKS) return false;
@@ -119,6 +130,7 @@ public final class TechNodeBlockEntity extends BlockEntity {
         output.putInt("fuel_ticks", fuelTicks);
         output.putString("channel", channel);
         output.putString("filter_item", filterItem);
+        output.putString("pipe_role", pipeRole.name());
         output.putBoolean("active", active);
         output.putBoolean("previous_wireless_signal", previousWirelessSignal);
         super.saveAdditional(output);
@@ -145,6 +157,11 @@ public final class TechNodeBlockEntity extends BlockEntity {
         channel = validChannel ? loadedChannel : "main";
 
         filterItem = input.getStringOr("filter_item", "");
+        try {
+            pipeRole = PipeRole.valueOf(input.getStringOr("pipe_role", "AUTO"));
+        } catch (IllegalArgumentException ignored) {
+            pipeRole = PipeRole.AUTO;
+        }
         active = getMode() == TechNodeBlock.Mode.TRANSMITTER && input.getBooleanOr("active", false);
         previousWirelessSignal = getMode() == TechNodeBlock.Mode.RECEIVER
             && input.getBooleanOr("previous_wireless_signal", false);
