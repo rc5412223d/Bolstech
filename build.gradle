@@ -24,7 +24,7 @@ dependencies {
 
     // Official Polymer Core dependency. include() embeds Polymer in BolsTech's JAR
     // so the server owner does not need to install Polymer as a separate mod.
-    modImplementation include("eu.pb4:polymer-core:0.18.7+26.3")
+    implementation include("eu.pb4:polymer-core:0.18.7+26.3")
 }
 
 processResources {
