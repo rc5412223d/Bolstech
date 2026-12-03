@@ -108,8 +108,9 @@ public final class TechNetworks {
         for (int offset = 0; offset < consumers.size(); offset++) {
             if (transferred >= MAX_ENERGY_PER_PASS || source.getEnergy() <= 0) break;
             int index = (cursor + offset) % consumers.size();
-            transferred += transferToConsumer(level, consumers.get(index), source);
-            if (transferred > 0) cursors.put(sourceId, (index + 1) % consumers.size());
+            int accepted = transferToConsumer(level, consumers.get(index), source);
+            transferred += accepted;
+            if (accepted > 0) cursors.put(sourceId, (index + 1) % consumers.size());
         }
     }
 
