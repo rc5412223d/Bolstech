@@ -99,6 +99,10 @@ public final class TechNetworks {
 
     public static synchronized void transferItems(Level level, BlockPos start) {
         if (!level.getBlockState(start).is(ModBlocks.ITEM_PIPE)) return;
+        long now = level.getGameTime();
+        Map<Long, Long> cooldowns = LAST_ITEM_TRANSFER.computeIfAbsent(level, ignored -> new HashMap<>());
+        if (now - cooldowns.getOrDefault(start.asLong(), Long.MIN_VALUE / 2) < ITEM_TRANSFER_COOLDOWN) return;
+
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         Set<Long> visitedPipes = new HashSet<>();
         Map<Long, ContainerNode> inventories = new HashMap<>();
@@ -122,11 +126,10 @@ public final class TechNetworks {
             }
         }
 
+        // Mark each discovered pipe so sibling block entities skip duplicate scans.
+        for (long pipeId : visitedPipes) cooldowns.put(pipeId, now);
         if (inventories.size() < 2) return;
         long networkId = visitedPipes.stream().mapToLong(Long::longValue).min().orElse(start.asLong());
-        long now = level.getGameTime();
-        Map<Long, Long> cooldowns = LAST_ITEM_TRANSFER.computeIfAbsent(level, ignored -> new HashMap<>());
-        if (now - cooldowns.getOrDefault(networkId, Long.MIN_VALUE / 2) < ITEM_TRANSFER_COOLDOWN) return;
         List<ContainerNode> ordered = new ArrayList<>(inventories.values());
         ordered.sort(Comparator.comparingLong(node -> node.pos().asLong()));
         Container source = ordered.get(0).container();
