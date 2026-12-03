@@ -109,26 +109,49 @@ public final class TechNetworks {
         Set<String> filters = new HashSet<>();
         queue.add(start.immutable());
         visitedPipes.add(start.asLong());
+        boolean networkTooLarge = false;
 
-        while (!queue.isEmpty() && visitedPipes.size() <= MAX_PIPES_PER_NETWORK && inventories.size() < MAX_INVENTORIES_PER_NETWORK) {
+        search:
+        while (!queue.isEmpty()) {
             BlockPos pipePos = queue.removeFirst();
             BlockEntity pipeEntity = level.getBlockEntity(pipePos);
-            if (pipeEntity instanceof TechNodeBlockEntity node && !node.getFilterItem().isEmpty()) filters.add(node.getFilterItem());
+            if (pipeEntity instanceof TechNodeBlockEntity node && !node.getFilterItem().isEmpty()) {
+                filters.add(node.getFilterItem());
+            }
             for (Direction direction : Direction.values()) {
                 BlockPos next = pipePos.relative(direction);
                 if (level.getBlockState(next).is(ModBlocks.ITEM_PIPE)) {
-                    if (visitedPipes.add(next.asLong())) queue.addLast(next.immutable());
+                    long nextId = next.asLong();
+                    if (!visitedPipes.contains(nextId)) {
+                        if (visitedPipes.size() >= MAX_PIPES_PER_NETWORK) {
+                            networkTooLarge = true;
+                            break search;
+                        }
+                        visitedPipes.add(nextId);
+                        queue.addLast(next.immutable());
+                    }
                     continue;
                 }
                 BlockEntity adjacent = level.getBlockEntity(next);
-                if (adjacent instanceof Container container) inventories.putIfAbsent(next.asLong(), new ContainerNode(next.immutable(), container));
-                if (inventories.size() >= MAX_INVENTORIES_PER_NETWORK) break;
+                if (adjacent instanceof Container container) {
+                    long inventoryId = next.asLong();
+                    if (!inventories.containsKey(inventoryId)) {
+                        if (inventories.size() >= MAX_INVENTORIES_PER_NETWORK) {
+                            networkTooLarge = true;
+                            break search;
+                        }
+                        inventories.put(inventoryId, new ContainerNode(next.immutable(), container));
+                    }
+                }
             }
         }
 
-        // Mark each discovered pipe so sibling block entities skip duplicate scans.
+        // Share the cooldown across every pipe visited during this complete scan.
         for (long pipeId : visitedPipes) cooldowns.put(pipeId, now);
-        if (inventories.size() < 2) return;
+
+        // Never move items using a partial view of an oversized network.
+        if (networkTooLarge || !queue.isEmpty() || inventories.size() < 2) return;
+
         long networkId = visitedPipes.stream().mapToLong(Long::longValue).min().orElse(start.asLong());
         List<ContainerNode> ordered = new ArrayList<>(inventories.values());
         ordered.sort(Comparator.comparingLong(node -> node.pos().asLong()));
