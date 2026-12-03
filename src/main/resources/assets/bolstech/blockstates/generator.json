@@ -1,1 +1,7 @@
-{"variants":{"":{"model":"minecraft:block/furnace"}}}
+{
+  "variants": {
+    "lit=false": {
+      "model": "minecraft:block/furnace"
+    }
+  }
+}

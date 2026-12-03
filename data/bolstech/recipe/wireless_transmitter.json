@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "EQE",
+    "O O",
+    "IRI"
+  ],
+  "key": {
+    "E": "minecraft:ender_pearl",
+    "Q": "minecraft:quartz",
+    "O": "minecraft:observer",
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone"
+  },
+  "result": {
+    "id": "bolstech:wireless_transmitter",
+    "count": 1
+  }
+}

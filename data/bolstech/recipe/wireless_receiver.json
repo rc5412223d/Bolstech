@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": [
+    "IRI",
+    "OQO",
+    "IRI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "R": "minecraft:redstone",
+    "O": "minecraft:observer",
+    "Q": "minecraft:quartz"
+  },
+  "result": {
+    "id": "bolstech:wireless_receiver",
+    "count": 1
+  }
+}

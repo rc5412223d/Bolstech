@@ -2,38 +2,32 @@ package dev.bols.bolstech.block.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
-import dev.bols.bolstech.block.ModBlocks;
 import dev.bols.bolstech.block.TechNodeBlock;
 import dev.bols.bolstech.network.TechNetworks;
 
 public final class TechNodeBlockEntity extends BlockEntity {
     public static final int GENERATOR_CAPACITY = 20_000;
     public static final int BATTERY_CAPACITY = 1_000_000;
+    public static final int LAMP_CAPACITY = 400;
     private static final int MAX_FUEL_TICKS = 72_000;
     private static final String[] CHANNELS = {"main", "alpha", "beta", "gamma"};
-
-    private int energy;
-    private int fuelTicks;
-    private String channel = "main";
-    private String filterItem = "";
-    private boolean active;
-    private boolean previousWirelessSignal;
+    private int energy, fuelTicks;
+    private String channel = "main", filterItem = "";
+    private boolean active, previousWirelessSignal;
     private long ticks;
 
     public TechNodeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.TECH_NODE, pos, state);
-        this.active = state.getBlock() == ModBlocks.WIRELESS_TRANSMITTER;
+        active = false;
     }
-
     public TechNodeBlock.Mode getMode() {
-        if (getBlockState().getBlock() instanceof TechNodeBlock block) return block.getMode();
-        return TechNodeBlock.Mode.ITEM_PIPE;
+        return getBlockState().getBlock() instanceof TechNodeBlock block ? block.getMode() : TechNodeBlock.Mode.ITEM_PIPE;
     }
-
     public int getEnergy() { return energy; }
     public int getFuelTicks() { return fuelTicks; }
     public String getChannel() { return channel; }
@@ -46,24 +40,15 @@ public final class TechNodeBlockEntity extends BlockEntity {
         setChanged();
         return true;
     }
-
     public void setActive(boolean active) {
         this.active = active;
         setChanged();
-        if (level != null && getMode() == TechNodeBlock.Mode.TRANSMITTER) {
-            TechNetworks.pulseWireless(level, worldPosition, channel, active);
-        }
+        if (level != null && getMode() == TechNodeBlock.Mode.TRANSMITTER) TechNetworks.pulseWireless(level, worldPosition, channel, active);
     }
-
     public void cycleChannel() {
         String oldChannel = channel;
         int index = 0;
-        for (int i = 0; i < CHANNELS.length; i++) {
-            if (CHANNELS[i].equals(channel)) {
-                index = i;
-                break;
-            }
-        }
+        for (int i = 0; i < CHANNELS.length; i++) if (CHANNELS[i].equals(channel)) { index = i; break; }
         channel = CHANNELS[(index + 1) % CHANNELS.length];
         setChanged();
         if (level != null && getMode() == TechNodeBlock.Mode.TRANSMITTER) {
@@ -71,35 +56,30 @@ public final class TechNodeBlockEntity extends BlockEntity {
             TechNetworks.pulseWireless(level, worldPosition, channel, active);
         }
     }
-
     public void setFilterItem(String filterItem) {
         this.filterItem = filterItem == null ? "" : filterItem;
         setChanged();
     }
-
     public int receiveEnergy(int offered) {
-        if (getMode() != TechNodeBlock.Mode.BATTERY || offered <= 0) return 0;
-        int accepted = Math.min(offered, BATTERY_CAPACITY - energy);
-        if (accepted > 0) {
-            energy += accepted;
-            setChanged();
-        }
+        if (offered <= 0) return 0;
+        int capacity = switch (getMode()) {
+            case BATTERY -> BATTERY_CAPACITY;
+            case ENERGY_LAMP -> LAMP_CAPACITY;
+            default -> 0;
+        };
+        int accepted = Math.min(offered, capacity - energy);
+        if (accepted > 0) { energy += accepted; setChanged(); }
         return accepted;
     }
-
     public int extractEnergy(int requested) {
         int extracted = Math.min(Math.max(0, requested), energy);
-        if (extracted > 0) {
-            energy -= extracted;
-            setChanged();
-        }
+        if (extracted > 0) { energy -= extracted; setChanged(); }
         return extracted;
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, TechNodeBlockEntity node) {
         if (level.isClientSide()) return;
         node.ticks++;
-
         switch (node.getMode()) {
             case GENERATOR -> {
                 if (node.fuelTicks > 0 && node.energy < GENERATOR_CAPACITY) {
@@ -107,9 +87,16 @@ public final class TechNodeBlockEntity extends BlockEntity {
                     node.energy = Math.min(GENERATOR_CAPACITY, node.energy + 12);
                     if (node.ticks % 20 == 0) node.setChanged();
                 }
-                if (node.ticks % 10 == 0 && node.energy > 0) {
-                    TechNetworks.distributeEnergy(level, node);
-                }
+                if (node.ticks % 10 == 0 && node.energy > 0) TechNetworks.distributeEnergy(level, node);
+            }
+            case BATTERY -> {
+                if (node.ticks % 10 == 0 && node.energy > 0) TechNetworks.distributeEnergy(level, node);
+            }
+            case ENERGY_LAMP -> {
+                boolean lit = node.energy > 0;
+                if (lit) node.energy--;
+                if (node.ticks % 20 == 0) node.setChanged();
+                if (state.getValue(TechNodeBlock.LIT) != lit) level.setBlock(pos, state.setValue(TechNodeBlock.LIT, lit), Block.UPDATE_ALL);
             }
             case TRANSMITTER -> TechNetworks.pulseWireless(level, pos, node.channel, node.active);
             case RECEIVER -> {
@@ -121,17 +108,11 @@ public final class TechNodeBlockEntity extends BlockEntity {
                     }
                 }
             }
-            case ITEM_PIPE -> {
-                if (node.ticks % 20 == 0) TechNetworks.transferItems(level, pos);
-            }
-            case ENERGY_CABLE, BATTERY -> {
-                // Passive network nodes.
-            }
+            case ITEM_PIPE -> { if (node.ticks % 20 == 0) TechNetworks.transferItems(level, pos); }
+            case ENERGY_CABLE -> { }
         }
     }
-
-    @Override
-    protected void saveAdditional(ValueOutput output) {
+    @Override protected void saveAdditional(ValueOutput output) {
         output.putInt("energy", energy);
         output.putInt("fuel_ticks", fuelTicks);
         output.putString("channel", channel);
@@ -140,9 +121,7 @@ public final class TechNodeBlockEntity extends BlockEntity {
         output.putBoolean("previous_wireless_signal", previousWirelessSignal);
         super.saveAdditional(output);
     }
-
-    @Override
-    protected void loadAdditional(ValueInput input) {
+    @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         energy = Math.max(0, input.getIntOr("energy", 0));
         fuelTicks = Math.max(0, Math.min(MAX_FUEL_TICKS, input.getIntOr("fuel_ticks", 0)));

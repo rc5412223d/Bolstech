@@ -1,1 +1,7 @@
-{"variants":{"":{"model":"minecraft:block/copper_block"}}}
+{
+  "variants": {
+    "lit=false": {
+      "model": "minecraft:block/copper_block"
+    }
+  }
+}

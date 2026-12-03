@@ -1,1 +1,7 @@
-{"variants":{"":{"model":"minecraft:block/observer"}}}
+{
+  "variants": {
+    "lit=false": {
+      "model": "minecraft:block/observer"
+    }
+  }
+}

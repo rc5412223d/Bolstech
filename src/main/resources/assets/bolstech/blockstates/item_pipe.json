@@ -1,1 +1,7 @@
-{"variants":{"":{"model":"minecraft:block/chain"}}}
+{
+  "variants": {
+    "lit=false": {
+      "model": "minecraft:block/chain"
+    }
+  }
+}
