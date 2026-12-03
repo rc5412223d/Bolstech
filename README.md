@@ -1,9 +1,14 @@
 # BolsTech｜無垠科技網路
 
-**版本：0.1.0-alpha.11**
+**版本：0.1.0-alpha.12**
 Minecraft Java **Fabric 26.3**｜Java 25
 
 BolsTech 提供物品物流、能源網路與無線紅石設備。這個版本開始使用 Polymer Textured Blocks，讓未安裝 BolsTech 的原版客戶端也能看到專屬方塊外觀。
+
+## alpha.12 程式碼檢查修正
+- 修正發電機燃料與物品管道過濾器的手持物品互動入口。
+- 物品管道搬運會檢查容器的可取出、可放入規則與堆疊上限。
+- 修正物品管道操作說明，避免要求潛行手持設定（該狀態會被 Minecraft 的一般互動流程略過）。
 
 ## 伺服器需求
 - Minecraft Java Edition 26.3
