@@ -242,18 +242,28 @@ public final class TechNetworks {
             if (available.isEmpty()) continue;
             String itemId = BuiltInRegistries.ITEM.getKey(available.getItem()).toString();
             if (!filters.isEmpty() && !filters.contains(itemId)) continue;
+            if (!source.canTakeItem(destination, sourceSlot, available)) continue;
+
             for (int destinationSlot = 0; destinationSlot < destination.getContainerSize(); destinationSlot++) {
                 ItemStack existing = destination.getItem(destinationSlot);
+                if (!destination.canPlaceItem(destinationSlot, available)) continue;
+
                 if (existing.isEmpty()) {
+                    if (destination.getMaxStackSize(available) < 1) continue;
                     destination.setItem(destinationSlot, available.copyWithCount(1));
                     source.removeItem(sourceSlot, 1);
-                    source.setChanged(); destination.setChanged();
+                    source.setChanged();
+                    destination.setChanged();
                     return true;
                 }
-                if (ItemStack.isSameItemSameComponents(existing, available) && existing.getCount() < existing.getMaxStackSize()) {
+
+                int slotStackLimit = Math.min(existing.getMaxStackSize(), destination.getMaxStackSize(existing));
+                if (ItemStack.isSameItemSameComponents(existing, available)
+                        && existing.getCount() < slotStackLimit) {
                     existing.grow(1);
                     source.removeItem(sourceSlot, 1);
-                    source.setChanged(); destination.setChanged();
+                    source.setChanged();
+                    destination.setChanged();
                     return true;
                 }
             }
