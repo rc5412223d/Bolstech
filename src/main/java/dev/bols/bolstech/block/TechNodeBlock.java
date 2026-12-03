@@ -1,6 +1,5 @@
 package dev.bols.bolstech.block;
 
-import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -48,7 +47,7 @@ public final class TechNodeBlock extends BaseEntityBlock implements PolymerBlock
             case ITEM_PIPE -> Blocks.NOTE_BLOCK.defaultBlockState();
             case ENERGY_CABLE -> Blocks.IRON_BLOCK.defaultBlockState();
             case GENERATOR -> Blocks.FURNACE.defaultBlockState();
-            case BATTERY -> Blocks.COPPER_BLOCK.defaultBlockState();
+            case BATTERY -> Blocks.GOLD_BLOCK.defaultBlockState();
             case ENERGY_LAMP -> Blocks.REDSTONE_LAMP.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, state.getValue(LIT));
             case TRANSMITTER -> Blocks.OBSERVER.defaultBlockState()
