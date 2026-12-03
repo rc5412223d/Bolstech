@@ -35,8 +35,8 @@ public final class TechNodeBlockEntity extends BlockEntity {
     public String getFilterItem() { return filterItem; }
 
     public boolean addFuel(int ticksToAdd) {
-        if (getMode() != TechNodeBlock.Mode.GENERATOR || fuelTicks >= MAX_FUEL_TICKS) return false;
-        fuelTicks = Math.min(MAX_FUEL_TICKS, fuelTicks + ticksToAdd);
+        if (getMode() != TechNodeBlock.Mode.GENERATOR || ticksToAdd <= 0 || fuelTicks >= MAX_FUEL_TICKS) return false;
+        fuelTicks = (int) Math.min(MAX_FUEL_TICKS, (long) fuelTicks + ticksToAdd);
         setChanged();
         return true;
     }
@@ -63,10 +63,12 @@ public final class TechNodeBlockEntity extends BlockEntity {
     public int receiveEnergy(int offered) {
         if (offered <= 0) return 0;
         int capacity = switch (getMode()) {
+            case GENERATOR -> GENERATOR_CAPACITY;
             case BATTERY -> BATTERY_CAPACITY;
             case ENERGY_LAMP -> LAMP_CAPACITY;
             default -> 0;
         };
+        if (energy >= capacity) return 0;
         int accepted = Math.min(offered, capacity - energy);
         if (accepted > 0) { energy += accepted; setChanged(); }
         return accepted;
@@ -123,11 +125,28 @@ public final class TechNodeBlockEntity extends BlockEntity {
     }
     @Override protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
-        energy = Math.max(0, input.getIntOr("energy", 0));
+        int energyCapacity = switch (getMode()) {
+            case GENERATOR -> GENERATOR_CAPACITY;
+            case BATTERY -> BATTERY_CAPACITY;
+            case ENERGY_LAMP -> LAMP_CAPACITY;
+            default -> 0;
+        };
+        energy = Math.max(0, Math.min(energyCapacity, input.getIntOr("energy", 0)));
         fuelTicks = Math.max(0, Math.min(MAX_FUEL_TICKS, input.getIntOr("fuel_ticks", 0)));
-        channel = input.getStringOr("channel", "main");
+
+        String loadedChannel = input.getStringOr("channel", "main");
+        boolean validChannel = false;
+        for (String allowedChannel : CHANNELS) {
+            if (allowedChannel.equals(loadedChannel)) {
+                validChannel = true;
+                break;
+            }
+        }
+        channel = validChannel ? loadedChannel : "main";
+
         filterItem = input.getStringOr("filter_item", "");
-        active = input.getBooleanOr("active", false);
-        previousWirelessSignal = input.getBooleanOr("previous_wireless_signal", false);
+        active = getMode() == TechNodeBlock.Mode.TRANSMITTER && input.getBooleanOr("active", false);
+        previousWirelessSignal = getMode() == TechNodeBlock.Mode.RECEIVER
+            && input.getBooleanOr("previous_wireless_signal", false);
     }
 }
