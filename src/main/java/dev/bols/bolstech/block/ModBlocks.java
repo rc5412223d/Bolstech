@@ -38,7 +38,7 @@ public final class ModBlocks {
 
         Item polymerItem = switch (mode) {
             case ITEM_PIPE -> net.minecraft.world.item.Items.IRON_INGOT;
-            case ENERGY_CABLE -> net.minecraft.world.item.Items.CHAIN;
+            case ENERGY_CABLE -> net.minecraft.world.item.Items.REDSTONE;
             case GENERATOR -> net.minecraft.world.item.Items.FURNACE;
             case BATTERY -> net.minecraft.world.item.Items.COPPER_INGOT;
             case ENERGY_LAMP -> net.minecraft.world.item.Items.REDSTONE_LAMP;
