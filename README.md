@@ -1,6 +1,6 @@
 # BolsTech｜無垠科技網路
 
-**版本：0.1.0-alpha.10**
+**版本：0.1.0-alpha.11**
 Minecraft Java **Fabric 26.3**｜Java 25
 
 BolsTech 提供物品物流、能源網路與無線紅石設備。這個版本開始使用 Polymer Textured Blocks，讓未安裝 BolsTech 的原版客戶端也能看到專屬方塊外觀。
@@ -10,7 +10,7 @@ BolsTech 提供物品物流、能源網路與無線紅石設備。這個版本�
 - Fabric Loader 0.20.1 或更新版本
 - Fabric API 0.167.0+26.3 或相容版本
 - Java 25
-- BolsTech alpha.10 JAR
+- BolsTech alpha.11 JAR
 
 Polymer Bundled（Core、Textured Blocks、Resource Pack、AutoHost）會由 BolsTech JAR 內嵌載入，不需要玩家另外安裝模組。
 
@@ -57,4 +57,4 @@ Polymer Bundled（Core、Textured Blocks、Resource Pack、AutoHost）會由 Bol
 輸出位置：build/libs/
 
 ## 測試狀態
-alpha.10 會由 GitHub Actions 執行 Gradle 建置。CI 通過只代表程式可編譯及 JAR 可產生；仍需在專用伺服器上確認資源包生成、原版客戶端加入、方塊放置、互動、燈具切換及重新登入後的外觀。
+alpha.11 會由 GitHub Actions 執行 Gradle 建置。CI 通過只代表程式可編譯及 JAR 可產生；仍需在專用伺服器上確認資源包生成、原版客戶端加入、方塊放置、互動、燈具切換及重新登入後的外觀。

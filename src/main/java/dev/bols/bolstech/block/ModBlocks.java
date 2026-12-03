@@ -47,7 +47,7 @@ public final class ModBlocks {
         };
         PolymerBlockItem item = new PolymerBlockItem(
             block,
-            new Item.Properties().useBlockDescriptionPrefix().setId(itemKey),
+            new Item.Properties().useBlockDescriptionPrefix().setId(itemKey).modelId(id),
             polymerItem,
             true
         );
