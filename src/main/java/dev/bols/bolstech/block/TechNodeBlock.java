@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -113,31 +114,57 @@ public final class TechNodeBlock extends BaseEntityBlock implements PolymerTextu
     }
 
     @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (!(level.getBlockEntity(pos) instanceof TechNodeBlockEntity node)) return InteractionResult.PASS;
-        ItemStack held = player.getMainHandItem();
+
         switch (mode) {
             case GENERATOR -> {
-                if (held.is(ItemTags.COALS)) {
-                    if (node.addFuel(1600)) {
-                        held.consume(1, player);
-                        player.sendSystemMessage(Component.literal("BolsTech：已加入燃料 1600 ticks。"));
-                    } else player.sendSystemMessage(Component.literal("BolsTech：燃料槽已滿。"));
-                } else player.sendSystemMessage(Component.literal("發電機｜能源 " + node.getEnergy() + " / " + TechNodeBlockEntity.GENERATOR_CAPACITY + " EU｜燃料 " + node.getFuelTicks() + " ticks"));
+                if (!stack.is(ItemTags.COALS)) return InteractionResult.PASS;
+                if (node.addFuel(1600)) {
+                    stack.consume(1, player);
+                    player.sendSystemMessage(Component.literal("BolsTech：已加入燃料 1600 ticks。"));
+                } else {
+                    player.sendSystemMessage(Component.literal("BolsTech：燃料槽已滿。"));
+                }
+                return InteractionResult.SUCCESS;
             }
-            case BATTERY -> player.sendSystemMessage(Component.literal("能源電池｜" + node.getEnergy() + " / " + TechNodeBlockEntity.BATTERY_CAPACITY + " EU"));
-            case ENERGY_LAMP -> player.sendSystemMessage(Component.literal("科技燈｜" + node.getEnergy() + " / " + TechNodeBlockEntity.LAMP_CAPACITY + " EU｜" + (state.getValue(LIT) ? "運作中" : "沒有電力")));
+            case ITEM_PIPE -> {
+                if (stack.isEmpty()) return InteractionResult.PASS;
+                String itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                    .getKey(stack.getItem()).toString();
+                node.setFilterItem(itemId);
+                player.sendSystemMessage(Component.literal(
+                    "物品管道：過濾項目已設為 " + stack.getHoverName().getString()));
+                return InteractionResult.SUCCESS;
+            }
+            default -> {
+                return InteractionResult.PASS;
+            }
+        }
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
+            Player player, BlockHitResult hit) {
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        if (!(level.getBlockEntity(pos) instanceof TechNodeBlockEntity node)) return InteractionResult.PASS;
+
+        switch (mode) {
+            case GENERATOR -> player.sendSystemMessage(Component.literal(
+                "發電機｜能源 " + node.getEnergy() + " / " + TechNodeBlockEntity.GENERATOR_CAPACITY
+                    + " EU｜燃料 " + node.getFuelTicks() + " ticks"));
+            case BATTERY -> player.sendSystemMessage(Component.literal(
+                "能源電池｜" + node.getEnergy() + " / " + TechNodeBlockEntity.BATTERY_CAPACITY + " EU"));
+            case ENERGY_LAMP -> player.sendSystemMessage(Component.literal(
+                "科技燈｜" + node.getEnergy() + " / " + TechNodeBlockEntity.LAMP_CAPACITY
+                    + " EU｜" + (state.getValue(LIT) ? "運作中" : "沒有電力")));
             case ITEM_PIPE -> {
                 if (player.isShiftKeyDown()) {
-                    if (held.isEmpty()) {
-                        node.setFilterItem("");
-                        player.sendSystemMessage(Component.literal("物品管道：已清除過濾器。"));
-                    } else {
-                        node.setFilterItem(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).toString());
-                        player.sendSystemMessage(Component.literal("物品管道：過濾項目已設為 " + held.getHoverName().getString()));
-                    }
-                } else if (held.isEmpty()) {
+                    node.setFilterItem("");
+                    player.sendSystemMessage(Component.literal("物品管道：已清除過濾器。"));
+                } else {
                     node.cyclePipeRole();
                     String roleName = switch (node.getPipeRole()) {
                         case AUTO -> "自動（未設定時使用座標排序入口）";
@@ -145,21 +172,25 @@ public final class TechNodeBlock extends BaseEntityBlock implements PolymerTextu
                         case OUTPUT -> "輸出（只送入相鄰箱）";
                     };
                     player.sendSystemMessage(Component.literal("物品管道角色：" + roleName));
-                } else player.sendSystemMessage(Component.literal(node.getFilterItem().isEmpty() ? "物品管道：無過濾限制。潛行並手持物品右鍵可設定。" : "物品管道過濾項目：" + node.getFilterItem()));
+                }
             }
-            case ENERGY_CABLE -> player.sendSystemMessage(Component.literal("能源線：連接發電機、電池與科技燈即可傳輸能源。"));
+            case ENERGY_CABLE -> player.sendSystemMessage(Component.literal(
+                "能源線：連接發電機、電池與科技燈即可傳輸能源。"));
             case TRANSMITTER -> {
                 if (player.isShiftKeyDown()) {
                     node.cycleChannel();
                     player.sendSystemMessage(Component.literal("發射器頻道：" + node.getChannel()));
                 } else {
                     node.setActive(!node.isActive());
-                    player.sendSystemMessage(Component.literal("無線發射器：" + node.getChannel() + "｜" + (node.isActive() ? "已啟動" : "已關閉")));
+                    player.sendSystemMessage(Component.literal(
+                        "無線發射器：" + node.getChannel() + "｜" + (node.isActive() ? "已啟動" : "已關閉")));
                 }
             }
             case RECEIVER -> {
                 if (player.isShiftKeyDown()) node.cycleChannel();
-                player.sendSystemMessage(Component.literal("無線接收器：" + node.getChannel() + "｜" + (TechNetworks.isWirelessActive(level, node.getChannel()) ? "收到訊號" : "沒有訊號")));
+                player.sendSystemMessage(Component.literal(
+                    "無線接收器：" + node.getChannel() + "｜"
+                        + (TechNetworks.isWirelessActive(level, node.getChannel()) ? "收到訊號" : "沒有訊號")));
             }
         }
         return InteractionResult.SUCCESS;
