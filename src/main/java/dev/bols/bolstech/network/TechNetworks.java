@@ -28,6 +28,7 @@ public final class TechNetworks {
     private static final Map<Level, Map<String, Map<Long, Long>>> ACTIVE_TRANSMITTERS = new WeakHashMap<>();
     private static final Map<Level, Map<Long, Long>> LAST_ITEM_TRANSFER = new WeakHashMap<>();
     private static final Map<Level, Map<Long, Integer>> NEXT_OUTPUT_INDEX = new WeakHashMap<>();
+    private static final Map<Level, Map<Long, Integer>> NEXT_INPUT_INDEX = new WeakHashMap<>();
     private static final Map<Level, Map<Long, Integer>> NEXT_ENERGY_CONSUMER_INDEX = new WeakHashMap<>();
     private TechNetworks() {}
 
@@ -171,12 +172,18 @@ public final class TechNetworks {
                 BlockEntity adjacent = level.getBlockEntity(next);
                 if (adjacent instanceof Container container) {
                     long inventoryId = next.asLong();
-                    if (!inventories.containsKey(inventoryId)) {
+                    TechNodeBlockEntity.PipeRole role = pipeEntity instanceof TechNodeBlockEntity pipeNode
+                        ? pipeNode.getPipeRole() : TechNodeBlockEntity.PipeRole.AUTO;
+                    ContainerNode existing = inventories.get(inventoryId);
+                    if (existing == null) {
                         if (inventories.size() >= MAX_INVENTORIES_PER_NETWORK) {
                             networkTooLarge = true;
                             break search;
                         }
-                        inventories.put(inventoryId, new ContainerNode(next.immutable(), container));
+                        inventories.put(inventoryId, new ContainerNode(next.immutable(), container, role));
+                    } else if (existing.role() == TechNodeBlockEntity.PipeRole.AUTO
+                            && role != TechNodeBlockEntity.PipeRole.AUTO) {
+                        inventories.put(inventoryId, new ContainerNode(next.immutable(), container, role));
                     }
                 }
             }
@@ -191,16 +198,39 @@ public final class TechNetworks {
         long networkId = visitedPipes.stream().mapToLong(Long::longValue).min().orElse(start.asLong());
         List<ContainerNode> ordered = new ArrayList<>(inventories.values());
         ordered.sort(Comparator.comparingLong(node -> node.pos().asLong()));
-        Container source = ordered.get(0).container();
-        int outputCount = ordered.size() - 1;
-        Map<Long, Integer> cursors = NEXT_OUTPUT_INDEX.computeIfAbsent(level, ignored -> new HashMap<>());
-        int cursor = Math.floorMod(cursors.getOrDefault(networkId, 0), outputCount);
-        for (int offset = 0; offset < outputCount; offset++) {
-            int index = 1 + ((cursor + offset) % outputCount);
-            if (moveOneItem(source, ordered.get(index).container(), filters)) {
-                cursors.put(networkId, (cursor + offset + 1) % outputCount);
-                cooldowns.put(networkId, now);
-                return;
+
+        boolean explicitRoles = ordered.stream().anyMatch(node -> node.role() != TechNodeBlockEntity.PipeRole.AUTO);
+        List<ContainerNode> sources = new ArrayList<>();
+        List<ContainerNode> destinations = new ArrayList<>();
+        if (explicitRoles) {
+            for (ContainerNode node : ordered) {
+                if (node.role() == TechNodeBlockEntity.PipeRole.INPUT) sources.add(node);
+                if (node.role() == TechNodeBlockEntity.PipeRole.OUTPUT) destinations.add(node);
+            }
+            // Explicit mode must be configured as a complete source -> destination network.
+            if (sources.isEmpty() || destinations.isEmpty()) return;
+        } else {
+            sources.add(ordered.get(0));
+            destinations.addAll(ordered.subList(1, ordered.size()));
+        }
+
+        Map<Long, Integer> sourceCursors = NEXT_INPUT_INDEX.computeIfAbsent(level, ignored -> new HashMap<>());
+        Map<Long, Integer> destinationCursors = NEXT_OUTPUT_INDEX.computeIfAbsent(level, ignored -> new HashMap<>());
+        int sourceStart = Math.floorMod(sourceCursors.getOrDefault(networkId, 0), sources.size());
+        int destinationCount = destinations.size();
+        int destinationStart = Math.floorMod(destinationCursors.getOrDefault(networkId, 0), destinationCount);
+        for (int sourceOffset = 0; sourceOffset < sources.size(); sourceOffset++) {
+            int sourceIndex = (sourceStart + sourceOffset) % sources.size();
+            Container source = sources.get(sourceIndex).container();
+            for (int destinationOffset = 0; destinationOffset < destinationCount; destinationOffset++) {
+                int destinationIndex = (destinationStart + destinationOffset) % destinationCount;
+                Container destination = destinations.get(destinationIndex).container();
+                if (moveOneItem(source, destination, filters)) {
+                    sourceCursors.put(networkId, (sourceIndex + 1) % sources.size());
+                    destinationCursors.put(networkId, (destinationIndex + 1) % destinationCount);
+                    cooldowns.put(networkId, now);
+                    return;
+                }
             }
         }
     }
@@ -230,5 +260,5 @@ public final class TechNetworks {
         }
         return false;
     }
-    private record ContainerNode(BlockPos pos, Container container) {}
+    private record ContainerNode(BlockPos pos, Container container, TechNodeBlockEntity.PipeRole role) {}
 }
