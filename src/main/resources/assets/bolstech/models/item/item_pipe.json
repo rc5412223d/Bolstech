@@ -1,1 +1,1 @@
-{"parent":"minecraft:block/chain"}
+{"parent":"minecraft:item/generated","textures":{"layer0":"bolstech:block/item_pipe"}}

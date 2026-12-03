@@ -11,6 +11,8 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ObserverBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -18,31 +20,66 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
-import dev.bols.bolstech.block.entity.ModBlockEntities;
-import eu.pb4.polymer.core.api.block.PolymerBlock;
 import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
 import org.jspecify.annotations.Nullable;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.FurnaceBlock;
-import net.minecraft.world.level.block.ObserverBlock;
+import eu.pb4.polymer.blocks.api.BlockModelType;
+import eu.pb4.polymer.blocks.api.PolymerBlockModel;
+import eu.pb4.polymer.blocks.api.PolymerBlockResourceUtils;
+import eu.pb4.polymer.blocks.api.PolymerTexturedBlock;
+import dev.bols.bolstech.BolsTech;
+import dev.bols.bolstech.block.entity.ModBlockEntities;
 import dev.bols.bolstech.block.entity.TechNodeBlockEntity;
 import dev.bols.bolstech.network.TechNetworks;
 
-public final class TechNodeBlock extends BaseEntityBlock implements PolymerBlock {
+public final class TechNodeBlock extends BaseEntityBlock implements PolymerTexturedBlock {
     public static final BooleanProperty LIT = BooleanProperty.create("lit");
     public enum Mode { ITEM_PIPE, ENERGY_CABLE, GENERATOR, BATTERY, ENERGY_LAMP, TRANSMITTER, RECEIVER }
     private final Mode mode;
+    private final @Nullable BlockState polymerBlockState;
+    private final @Nullable BlockState polymerLitBlockState;
 
     public TechNodeBlock(Mode mode, Properties properties) {
         super(properties);
         this.mode = mode;
+        this.polymerBlockState = requestTexturedState(modelName(mode));
+        this.polymerLitBlockState = mode == Mode.ENERGY_LAMP
+            ? requestTexturedState("energy_lamp_on")
+            : null;
         registerDefaultState(defaultBlockState().setValue(LIT, false));
     }
+
+    private static @Nullable BlockState requestTexturedState(String model) {
+        return PolymerBlockResourceUtils.requestBlock(
+            BlockModelType.FULL_BLOCK,
+            PolymerBlockModel.of(BolsTech.id("block/" + model))
+        );
+    }
+
+    private static String modelName(Mode mode) {
+        return switch (mode) {
+            case ITEM_PIPE -> "item_pipe";
+            case ENERGY_CABLE -> "energy_cable";
+            case GENERATOR -> "generator";
+            case BATTERY -> "battery";
+            case ENERGY_LAMP -> "energy_lamp_off";
+            case TRANSMITTER -> "wireless_transmitter";
+            case RECEIVER -> "wireless_receiver";
+        };
+    }
+
     public Mode getMode() { return mode; }
 
     @Override
     public BlockState getPolymerBlockState(BlockState state, @Nullable PacketContext context) {
-        // Full-cube vanilla carriers keep the client hitbox close to the server block.
+        if (mode == Mode.ENERGY_LAMP) {
+            if (state.getValue(LIT) && polymerLitBlockState != null) return polymerLitBlockState;
+            if (!state.getValue(LIT) && polymerBlockState != null) return polymerBlockState;
+            return Blocks.REDSTONE_LAMP.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, state.getValue(LIT));
+        }
+        if (polymerBlockState != null) return polymerBlockState;
+
+        // Safe fallback if Polymer has no free textured block state.
         return switch (mode) {
             case ITEM_PIPE -> Blocks.NOTE_BLOCK.defaultBlockState();
             case ENERGY_CABLE -> Blocks.IRON_BLOCK.defaultBlockState();
@@ -55,11 +92,23 @@ public final class TechNodeBlock extends BaseEntityBlock implements PolymerBlock
             case RECEIVER -> Blocks.TARGET.defaultBlockState();
         };
     }
-    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(LIT); }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(LIT);
+    }
+
     public static int getLuminance(BlockState state) { return state.getValue(LIT) ? 15 : 0; }
 
-    @Nullable @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new TechNodeBlockEntity(pos, state); }
-    @Nullable @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+    @Nullable
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new TechNodeBlockEntity(pos, state);
+    }
+
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         return createTickerHelper(type, ModBlockEntities.TECH_NODE, TechNodeBlockEntity::tick);
     }
 
@@ -88,7 +137,7 @@ public final class TechNodeBlock extends BaseEntityBlock implements PolymerBlock
                         node.setFilterItem(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).toString());
                         player.sendSystemMessage(Component.literal("物品管道：過濾項目已設為 " + held.getHoverName().getString()));
                     }
-                 } else if (held.isEmpty()) {
+                } else if (held.isEmpty()) {
                     node.cyclePipeRole();
                     String roleName = switch (node.getPipeRole()) {
                         case AUTO -> "自動（未設定時使用座標排序入口）";
@@ -116,8 +165,11 @@ public final class TechNodeBlock extends BaseEntityBlock implements PolymerBlock
         return InteractionResult.SUCCESS;
     }
 
-    @Override public boolean isSignalSource(BlockState state) { return mode == Mode.RECEIVER; }
-    @Override public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+    @Override
+    public boolean isSignalSource(BlockState state) { return mode == Mode.RECEIVER; }
+
+    @Override
+    public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
         if (mode == Mode.RECEIVER && level.getBlockEntity(pos) instanceof TechNodeBlockEntity node && level instanceof Level world && TechNetworks.isWirelessActive(world, node.getChannel())) return 15;
         return 0;
     }

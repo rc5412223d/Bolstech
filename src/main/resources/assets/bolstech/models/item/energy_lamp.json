@@ -1,1 +1,1 @@
-{"parent":"minecraft:block/redstone_lamp"}
+{"parent":"minecraft:item/generated","textures":{"layer0":"bolstech:block/energy_lamp_off"}}

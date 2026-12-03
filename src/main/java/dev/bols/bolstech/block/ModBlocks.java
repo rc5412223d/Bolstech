@@ -48,7 +48,8 @@ public final class ModBlocks {
         PolymerBlockItem item = new PolymerBlockItem(
             block,
             new Item.Properties().useBlockDescriptionPrefix().setId(itemKey),
-            polymerItem
+            polymerItem,
+            true
         );
         Registry.register(BuiltInRegistries.ITEM, itemKey, item);
         return block;

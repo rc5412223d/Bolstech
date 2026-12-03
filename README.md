@@ -1,55 +1,60 @@
 # BolsTech｜無垠科技網路
 
-Minecraft **Fabric 26.3** server-side technology mod powered by Polymer. Adds item logistics, energy networks and wireless redstone for vanilla clients.
+**版本：0.1.0-alpha.10**
+Minecraft Java **Fabric 26.3**｜Java 25
 
-## Requirements
+BolsTech 提供物品物流、能源網路與無線紅石設備。這個版本開始使用 Polymer Textured Blocks，讓未安裝 BolsTech 的原版客戶端也能看到專屬方塊外觀。
+
+## 伺服器需求
 - Minecraft Java Edition 26.3
-- Fabric Loader 0.20.1+
-- Fabric API 0.167.0+26.3
-- Polymer bundled 0.18.7+26.3 (server dependency)
+- Fabric Loader 0.20.1 或更新版本
+- Fabric API 0.167.0+26.3 或相容版本
 - Java 25
-- Gradle Wrapper 9.8.2
+- BolsTech alpha.10 JAR
 
-## Server-only client compatibility
-BolsTech is now marked as a **server-only** mod. Players do not need BolsTech or Polymer installed on their client to join a server running this build.
+Polymer Bundled（Core、Textured Blocks、Resource Pack、AutoHost）會由 BolsTech JAR 內嵌載入，不需要玩家另外安裝模組。
 
-Polymer maps the seven custom device blocks and their block items to vanilla client-side states/items. Machine BlockEntity data and all logistics, energy, and wireless-redstone logic remain on the server. The current mapping uses vanilla carrier appearances; custom resource-pack textures and more polished visual mappings are planned separately.
+## 讓伺服器自動傳送材質包
+1. 將 BolsTech JAR 放入伺服器的 mods 資料夾，啟動伺服器一次後正常關閉。
+2. 開啟 config/polymer/auto-host.json，將 enabled 設為 true，並保留 type 為 polymer:automatic。
+3. 再次啟動伺服器。Polymer AutoHost 會生成並提供資源包。
+4. 玩家第一次加入時，接受伺服器資源包提示。玩家不需要安裝 BolsTech 或 Polymer 客戶端模組。
 
-## Devices
-| Device | Function |
+若玩家拒絕必要的伺服器資源包，自訂方塊可能無法以預期外觀顯示。若設定檔不存在，請確認伺服器已成功載入內嵌的 Polymer AutoHost 模組。
+
+## 設備
+| 設備 | 功能 |
 | --- | --- |
-| Item Pipe | Connects containers and distributes items from input containers to output containers |
-| Energy Cable | Connects generators, batteries and powered devices |
-| Coal Generator | Coal/charcoal fuel; produces 12 EU per tick |
-| Energy Battery | Stores up to 1,000,000 EU |
-| Tech Lamp | Uses 1 EU/t and emits light when powered |
-| Wireless Transmitter | Sends a continuous channel signal when enabled |
-| Wireless Receiver | Receives same-channel signal and outputs redstone |
+| 物品管道 | 在相連容器間搬運物品，可設定輸入、輸出與物品過濾 |
+| 能源線 | 連接發電機、電池與科技燈 |
+| 煤炭發電機 | 燃燒煤炭或木炭，每 tick 產生 12 EU |
+| 能源電池 | 儲存上限 1,000,000 EU |
+| 科技燈 | 消耗 1 EU/t，依能源狀態切換亮燈外觀 |
+| 無線發射器 | 發送 main、alpha、beta、gamma 頻道訊號 |
+| 無線接收器 | 接收相同頻道訊號並輸出紅石訊號 |
 
-## Logistics
-- Empty-hand right-click rotates pipe role: AUTO → INPUT → OUTPUT.
-- Sneak + held item right-click sets item filter; sneak + empty-hand clears it.
-- AUTO keeps legacy coordinate-first input behavior when no explicit roles are configured.
-- Once INPUT/OUTPUT roles are configured, the network requires at least one of each.
-- Network cap: 128 pipes / 64 adjacent containers. Exceeding the cap pauses the full transfer scan.
-- Transfers share network cooldown and rotate destination selection for fair distribution.
+## 操作
+- 物品管道：空手右鍵切換 AUTO → INPUT → OUTPUT。
+- 物品管道：潛行並手持物品右鍵設定過濾；潛行空手右鍵清除過濾。
+- 發電機：手持煤炭或木炭右鍵加入燃料；空手右鍵查看能源。
+- 無線發射器：右鍵開關訊號；潛行右鍵切換頻道。
+- 無線接收器：潛行右鍵切換頻道。
 
-## Energy
-- Right-click generator with coal or charcoal to add fuel.
-- Connect generator, battery and lamp using energy cables.
-- Battery capacity is 1,000,000 EU; lamp capacity 400 EU and consumption 1 EU/t.
-- Energy networks are capped at 256 cables; oversized networks pause rather than partially transfer.
+## 網路限制
+- 物流網路最多掃描 128 個管道與 64 個相鄰容器。
+- 能源網路最多掃描 256 條能源線。
+- 超過上限時整次掃描暫停，不會以不完整網路資料進行部分傳輸。
+- 物流採用冷卻與輪替目的地，能源消費者也採輪替分配。
 
-## Wireless redstone
-- Right-click transmitter to toggle; sneak-right-click to cycle main/alpha/beta/gamma.
-- Receiver cycles channels with sneak-right-click and emits strength 15 when active.
+## 材質與相容性
+- 方塊使用 Polymer FULL_BLOCK 虛擬方塊狀態和 BolsTech 自訂 16×16 材質。
+- 燈具分別使用關閉與點亮材質。
+- 方塊物品使用 BolsTech 自訂物品模型；客戶端模型由伺服器資源包提供。
+- 若 Polymer 自訂方塊狀態資源耗盡，程式會退回原版方塊外觀。
 
-## Build
-Use Java 25:
-- Windows: `gradlew.bat build`
-- Linux/macOS: `./gradlew build`
+## 建置
+使用 Java 25：Windows 執行 gradlew.bat build；Linux/macOS 執行 ./gradlew build。
+輸出位置：build/libs/
 
-Output JAR: `build/libs/`.
-
-## Status
-Version **0.1.0-alpha.9** begins the Polymer server-only conversion. CI compilation and dedicated-server/vanilla-client gameplay verification are still required before considering this release fully tested.
+## 測試狀態
+alpha.10 會由 GitHub Actions 執行 Gradle 建置。CI 通過只代表程式可編譯及 JAR 可產生；仍需在專用伺服器上確認資源包生成、原版客戶端加入、方塊放置、互動、燈具切換及重新登入後的外觀。

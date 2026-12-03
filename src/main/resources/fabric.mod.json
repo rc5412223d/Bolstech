@@ -3,21 +3,32 @@
   "id": "bolstech",
   "version": "${version}",
   "name": "BolsTech",
-  "description": "Server-side logistics, energy networks and wireless redstone for vanilla Fabric 26.3 clients, powered by Polymer.",
-  "authors": ["Bols"],
+  "description": "Server-side technology networks for vanilla Fabric 26.3 clients, using Polymer textured blocks and an automatically hosted resource pack.",
+  "authors": [
+    "Bols"
+  ],
   "contact": {
     "sources": "https://github.com/rc5412223d/Bolstech"
   },
   "license": "CC0-1.0",
   "environment": "server",
   "entrypoints": {
-    "main": ["dev.bols.bolstech.BolsTech"]
+    "main": [
+      "dev.bols.bolstech.BolsTech"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "~26.3",
     "java": ">=25",
     "fabric-api": ">=0.167.0+26.3",
-    "polymer-core": ">=0.18.7"
+    "polymer-core": ">=0.18.7",
+    "polymer-blocks": ">=0.18.7",
+    "polymer-resource-pack": ">=0.18.7",
+    "polymer-autohost": ">=0.18.7"
+  },
+  "custom": {
+    "polymer:resource_pack_include": true,
+    "polymer:resource_pack_require": true
   }
 }
