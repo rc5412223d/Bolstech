@@ -67,6 +67,14 @@ public final class TechNodeBlock extends BaseEntityBlock {
                         node.setFilterItem(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).toString());
                         player.sendSystemMessage(Component.literal("物品管道：過濾項目已設為 " + held.getHoverName().getString()));
                     }
+                 } else if (held.isEmpty()) {
+                    node.cyclePipeRole();
+                    String roleName = switch (node.getPipeRole()) {
+                        case AUTO -> "自動（未設定時使用座標排序入口）";
+                        case INPUT -> "輸入（只從相鄰箱取物）";
+                        case OUTPUT -> "輸出（只送入相鄰箱）";
+                    };
+                    player.sendSystemMessage(Component.literal("物品管道角色：" + roleName));
                 } else player.sendSystemMessage(Component.literal(node.getFilterItem().isEmpty() ? "物品管道：無過濾限制。潛行並手持物品右鍵可設定。" : "物品管道過濾項目：" + node.getFilterItem()));
             }
             case ENERGY_CABLE -> player.sendSystemMessage(Component.literal("能源線：連接發電機、電池與科技燈即可傳輸能源。"));
