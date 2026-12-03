@@ -28,7 +28,8 @@ dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-    modImplementation "maven.modrinth:xGdtZczs:pA7tHJZE"
+    // Polymer bundled is required on the server and used by BolsTech at runtime.
+    implementation "maven.modrinth:xGdtZczs:pA7tHJZE"
 }
 
 processResources {
