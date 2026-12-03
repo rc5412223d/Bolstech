@@ -20,10 +20,16 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import dev.bols.bolstech.block.entity.ModBlockEntities;
+import eu.pb4.polymer.core.api.block.PolymerBlock;
+import net.fabricmc.fabric.api.networking.v1.context.PacketContext;
+import org.jspecify.annotations.Nullable;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FurnaceBlock;
+import net.minecraft.world.level.block.ObserverBlock;
 import dev.bols.bolstech.block.entity.TechNodeBlockEntity;
 import dev.bols.bolstech.network.TechNetworks;
 
-public final class TechNodeBlock extends BaseEntityBlock {
+public final class TechNodeBlock extends BaseEntityBlock implements PolymerBlock {
     public static final BooleanProperty LIT = BooleanProperty.create("lit");
     public enum Mode { ITEM_PIPE, ENERGY_CABLE, GENERATOR, BATTERY, ENERGY_LAMP, TRANSMITTER, RECEIVER }
     private final Mode mode;
@@ -34,6 +40,22 @@ public final class TechNodeBlock extends BaseEntityBlock {
         registerDefaultState(defaultBlockState().setValue(LIT, false));
     }
     public Mode getMode() { return mode; }
+
+    @Override
+    public BlockState getPolymerBlockState(BlockState state, @Nullable PacketContext context) {
+        // Full-cube vanilla carriers keep the client hitbox close to the server block.
+        return switch (mode) {
+            case ITEM_PIPE -> Blocks.NOTE_BLOCK.defaultBlockState();
+            case ENERGY_CABLE -> Blocks.IRON_BLOCK.defaultBlockState();
+            case GENERATOR -> Blocks.FURNACE.defaultBlockState();
+            case BATTERY -> Blocks.COPPER_BLOCK.defaultBlockState();
+            case ENERGY_LAMP -> Blocks.REDSTONE_LAMP.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, state.getValue(LIT));
+            case TRANSMITTER -> Blocks.OBSERVER.defaultBlockState()
+                .setValue(ObserverBlock.FACING, Direction.SOUTH);
+            case RECEIVER -> Blocks.TARGET.defaultBlockState();
+        };
+    }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(LIT); }
     public static int getLuminance(BlockState state) { return state.getValue(LIT) ? 15 : 0; }
 
