@@ -1,61 +1,55 @@
 # BolsTech｜無垠科技網路
 
-Minecraft **Fabric 26.3** 科技模組，整合物品物流、能源網路與無線紅石。
+Minecraft **Fabric 26.3** server-side technology mod powered by Polymer. Adds item logistics, energy networks and wireless redstone for vanilla clients.
 
-## 版本需求
+## Requirements
 - Minecraft Java Edition 26.3
-- Fabric Loader 0.20.1 或更新版本
+- Fabric Loader 0.20.1+
 - Fabric API 0.167.0+26.3
+- Polymer bundled 0.18.7+26.3 (server dependency)
 - Java 25
 - Gradle Wrapper 9.8.2
 
-## 設備
-| 設備 | 功能 |
+## Server-only client compatibility
+BolsTech is now marked as a **server-only** mod. Players do not need BolsTech or Polymer installed on their client to join a server running this build.
+
+Polymer maps the seven custom device blocks and their block items to vanilla client-side states/items. Machine BlockEntity data and all logistics, energy, and wireless-redstone logic remain on the server. The current mapping uses vanilla carrier appearances; custom resource-pack textures and more polished visual mappings are planned separately.
+
+## Devices
+| Device | Function |
 | --- | --- |
-| 物品管道 | 連接容器並將物品從入口箱分配到多個出口箱 |
-| 能源線 | 連接發電機、電池與用電設備 |
-| 燃煤發電機 | 煤炭或木炭作為燃料，每 tick 產生 12 EU |
-| 能源電池 | 儲存最多 1,000,000 EU，並可向科技燈供電 |
-| 科技燈 | 接收能源並消耗 1 EU/t，通電時發出亮光 |
-| 無線紅石發射器 | 啟動後持續發送頻道訊號 |
-| 無線紅石接收器 | 接收同頻道訊號並輸出紅石訊號 |
+| Item Pipe | Connects containers and distributes items from input containers to output containers |
+| Energy Cable | Connects generators, batteries and powered devices |
+| Coal Generator | Coal/charcoal fuel; produces 12 EU per tick |
+| Energy Battery | Stores up to 1,000,000 EU |
+| Tech Lamp | Uses 1 EU/t and emits light when powered |
+| Wireless Transmitter | Sends a continuous channel signal when enabled |
+| Wireless Receiver | Receives same-channel signal and outputs redstone |
 
-## 操作方式
+## Logistics
+- Empty-hand right-click rotates pipe role: AUTO → INPUT → OUTPUT.
+- Sneak + held item right-click sets item filter; sneak + empty-hand clears it.
+- AUTO keeps legacy coordinate-first input behavior when no explicit roles are configured.
+- Once INPUT/OUTPUT roles are configured, the network requires at least one of each.
+- Network cap: 128 pipes / 64 adjacent containers. Exceeding the cap pauses the full transfer scan.
+- Transfers share network cooldown and rotate destination selection for fair distribution.
 
-### 物品物流
-1. 用物品管道連接入口箱與一個或多個出口箱。
-2. 預設「自動」模式會從座標排序最前面的箱子取物，並輪流分配到其他箱子；舊世界與舊管道存檔會保持此行為。
-3. 空手普通右鍵管道可輪換「自動 → 輸入 → 輸出」角色；輸入管只從相鄰箱取物，輸出管只接收物品。
-4. 只要網路中設定了輸入／輸出角色，系統就會使用明確角色：必須至少有一個輸入箱和一個輸出箱，未設定的自動箱不會參與。
-5. 潛行並手持物品右鍵管道可設定過濾項目；潛行空手右鍵會清除過濾器。同網路過濾器維持 OR 邏輯。
-6. 每個網路最多支援 128 個管道及 64 個相鄰容器；超過上限時會暫停整個網路的搬運，不會使用不完整掃描結果。每 20 ticks 最多搬運一個物品；網路會共享掃描冷卻，避免每個管道重複掃描。
+## Energy
+- Right-click generator with coal or charcoal to add fuel.
+- Connect generator, battery and lamp using energy cables.
+- Battery capacity is 1,000,000 EU; lamp capacity 400 EU and consumption 1 EU/t.
+- Energy networks are capped at 256 cables; oversized networks pause rather than partially transfer.
 
-### 能源網路
-1. 放置燃煤發電機，手持煤炭或木炭右鍵加入燃料。
-2. 用能源線把發電機連到能源電池與科技燈。
-3. 發電機會將能源送到沿線找到的電池與科技燈；電池也能把儲存的能源送給科技燈。
-4. 能源線網路最多支援 256 條線；超過上限時整個網路暫停傳輸，避免只處理部分網路。
-5. 多個用電設備會輪流取得能源，避免固定搜尋順序讓遠端設備長期拿不到能源。
-6. 電池最多儲存 1,000,000 EU；科技燈最多儲存 400 EU，並消耗 1 EU/t。右鍵設備可查看能源數值。
+## Wireless redstone
+- Right-click transmitter to toggle; sneak-right-click to cycle main/alpha/beta/gamma.
+- Receiver cycles channels with sneak-right-click and emits strength 15 when active.
 
-### 無線紅石
-1. 右鍵發射器切換啟動狀態。
-2. 潛行右鍵發射器或接收器，可輪換 main、alpha、beta、gamma 頻道。
-3. 接收器輸出 15 紅石訊號，可連接一般紅石機關。
-4. 發射器預設關閉，必須手動啟動。
+## Build
+Use Java 25:
+- Windows: `gradlew.bat build`
+- Linux/macOS: `./gradlew build`
 
-## 合成配方
-七種設備均加入生存模式工作台配方。
+Output JAR: `build/libs/`.
 
-## 安裝
-將 bolstech JAR 放入伺服器與每位玩家客戶端的 mods 資料夾。由於模組新增自訂方塊與物品，伺服器和每位玩家都必須安裝。
-
-## 建置
-使用 Java 25：
-- Windows：gradlew.bat build
-- Linux/macOS：./gradlew build
-
-JAR 位於 build/libs/。
-
-## 開發狀態
-版本 **0.1.0-alpha.8**。物品管道現在支援明確輸入／輸出角色與多入口輪流取物；舊存檔仍預設自動模式。GitHub Actions 編譯通過後即可下載測試，但實際 Minecraft 26.3 客戶端與專用伺服器遊戲內測試仍待確認。設備目前使用原版材質作為暫用外觀，完整 GUI 與專屬材質仍列在後續開發。
+## Status
+Version **0.1.0-alpha.9** begins the Polymer server-only conversion. CI compilation and dedicated-server/vanilla-client gameplay verification are still required before considering this release fully tested.
