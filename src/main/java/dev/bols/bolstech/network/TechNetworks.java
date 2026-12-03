@@ -14,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.Container;
+import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -180,10 +181,10 @@ public final class TechNetworks {
                             networkTooLarge = true;
                             break search;
                         }
-                        inventories.put(inventoryId, new ContainerNode(next.immutable(), container, role));
+                        inventories.put(inventoryId, new ContainerNode(next.immutable(), container, role, direction.getOpposite()));
                     } else if (existing.role() == TechNodeBlockEntity.PipeRole.AUTO
                             && role != TechNodeBlockEntity.PipeRole.AUTO) {
-                        inventories.put(inventoryId, new ContainerNode(next.immutable(), container, role));
+                        inventories.put(inventoryId, new ContainerNode(next.immutable(), container, role, direction.getOpposite()));
                     }
                 }
             }
@@ -221,11 +222,11 @@ public final class TechNetworks {
         int destinationStart = Math.floorMod(destinationCursors.getOrDefault(networkId, 0), destinationCount);
         for (int sourceOffset = 0; sourceOffset < sources.size(); sourceOffset++) {
             int sourceIndex = (sourceStart + sourceOffset) % sources.size();
-            Container source = sources.get(sourceIndex).container();
+            ContainerNode sourceNode = sources.get(sourceIndex);
             for (int destinationOffset = 0; destinationOffset < destinationCount; destinationOffset++) {
                 int destinationIndex = (destinationStart + destinationOffset) % destinationCount;
-                Container destination = destinations.get(destinationIndex).container();
-                if (moveOneItem(source, destination, filters)) {
+                ContainerNode destinationNode = destinations.get(destinationIndex);
+                if (moveOneItem(sourceNode, destinationNode, filters)) {
                     sourceCursors.put(networkId, (sourceIndex + 1) % sources.size());
                     destinationCursors.put(networkId, (destinationIndex + 1) % destinationCount);
                     cooldowns.put(networkId, now);
@@ -235,18 +236,28 @@ public final class TechNetworks {
         }
     }
 
-    private static boolean moveOneItem(Container source, Container destination, Set<String> filters) {
+    private static boolean moveOneItem(ContainerNode sourceNode, ContainerNode destinationNode, Set<String> filters) {
+        Container source = sourceNode.container();
+        Container destination = destinationNode.container();
         if (source == destination) return false;
+
         for (int sourceSlot = 0; sourceSlot < source.getContainerSize(); sourceSlot++) {
             ItemStack available = source.getItem(sourceSlot);
             if (available.isEmpty()) continue;
             String itemId = BuiltInRegistries.ITEM.getKey(available.getItem()).toString();
             if (!filters.isEmpty() && !filters.contains(itemId)) continue;
             if (!source.canTakeItem(destination, sourceSlot, available)) continue;
+            if (source instanceof WorldlyContainer sidedSource
+                    && (!hasSidedSlot(sidedSource, sourceSlot, sourceNode.face())
+                        || !sidedSource.canTakeItemThroughFace(sourceSlot, available, sourceNode.face()))) continue;
 
             for (int destinationSlot = 0; destinationSlot < destination.getContainerSize(); destinationSlot++) {
                 ItemStack existing = destination.getItem(destinationSlot);
                 if (!destination.canPlaceItem(destinationSlot, available)) continue;
+                if (destination instanceof WorldlyContainer sidedDestination
+                        && (!hasSidedSlot(sidedDestination, destinationSlot, destinationNode.face())
+                            || !sidedDestination.canPlaceItemThroughFace(
+                                destinationSlot, available, destinationNode.face()))) continue;
 
                 if (existing.isEmpty()) {
                     if (destination.getMaxStackSize(available) < 1) continue;
@@ -270,5 +281,14 @@ public final class TechNetworks {
         }
         return false;
     }
-    private record ContainerNode(BlockPos pos, Container container, TechNodeBlockEntity.PipeRole role) {}
+
+    private static boolean hasSidedSlot(WorldlyContainer container, int slot, Direction face) {
+        for (int exposedSlot : container.getSlotsForFace(face)) {
+            if (exposedSlot == slot) return true;
+        }
+        return false;
+    }
+
+    private record ContainerNode(
+            BlockPos pos, Container container, TechNodeBlockEntity.PipeRole role, Direction face) {}
 }
