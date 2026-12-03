@@ -61,37 +61,65 @@ public final class TechNetworks {
     public static void distributeEnergy(Level level, TechNodeBlockEntity source) {
         TechNodeBlock.Mode sourceMode = source.getMode();
         if ((sourceMode != TechNodeBlock.Mode.GENERATOR && sourceMode != TechNodeBlock.Mode.BATTERY) || source.getEnergy() <= 0) return;
+
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
         Set<Long> visitedCables = new HashSet<>(), visitedConsumers = new HashSet<>();
+        List<BlockPos> consumers = new ArrayList<>();
         for (Direction direction : Direction.values()) {
             BlockPos next = source.getBlockPos().relative(direction);
             if (level.getBlockState(next).is(ModBlocks.ENERGY_CABLE)) {
                 if (visitedCables.add(next.asLong())) queue.addLast(next.immutable());
-            } else transferToConsumer(level, next, source, visitedConsumers);
+            } else {
+                addEnergyConsumer(level, next, sourceMode, visitedConsumers, consumers);
+            }
         }
-        int scanned = 0, transferred = 0;
-        while (!queue.isEmpty() && scanned++ < MAX_CABLES_PER_SEARCH && transferred < MAX_ENERGY_PER_PASS) {
+
+        // Complete the bounded search before transferring anything. This prevents
+        // long networks from repeatedly starving consumers beyond the scan limit.
+        boolean networkTooLarge = false;
+        search:
+        while (!queue.isEmpty()) {
             BlockPos cablePos = queue.removeFirst();
             for (Direction direction : Direction.values()) {
                 BlockPos next = cablePos.relative(direction);
                 if (level.getBlockState(next).is(ModBlocks.ENERGY_CABLE)) {
-                    if (visitedCables.add(next.asLong())) queue.addLast(next.immutable());
+                    long cableId = next.asLong();
+                    if (!visitedCables.contains(cableId)) {
+                        if (visitedCables.size() >= MAX_CABLES_PER_SEARCH) {
+                            networkTooLarge = true;
+                            break search;
+                        }
+                        visitedCables.add(cableId);
+                        queue.addLast(next.immutable());
+                    }
                 } else {
-                    transferred += transferToConsumer(level, next, source, visitedConsumers);
-                    if (transferred >= MAX_ENERGY_PER_PASS) break;
+                    addEnergyConsumer(level, next, sourceMode, visitedConsumers, consumers);
                 }
             }
         }
+        if (networkTooLarge) return;
+
+        int transferred = 0;
+        for (BlockPos consumerPos : consumers) {
+            if (transferred >= MAX_ENERGY_PER_PASS || source.getEnergy() <= 0) break;
+            transferred += transferToConsumer(level, consumerPos, source);
+        }
     }
 
-    private static int transferToConsumer(Level level, BlockPos pos, TechNodeBlockEntity source, Set<Long> visited) {
-        if (source.getEnergy() <= 0) return 0;
+    private static void addEnergyConsumer(Level level, BlockPos pos, TechNodeBlock.Mode sourceMode,
+            Set<Long> visited, List<BlockPos> consumers) {
         BlockEntity entity = level.getBlockEntity(pos);
-        if (!(entity instanceof TechNodeBlockEntity target) || !visited.add(pos.asLong())) return 0;
-        boolean allowed = source.getMode() == TechNodeBlock.Mode.GENERATOR
+        if (!(entity instanceof TechNodeBlockEntity target) || !visited.add(pos.asLong())) return;
+        boolean allowed = sourceMode == TechNodeBlock.Mode.GENERATOR
             ? target.getMode() == TechNodeBlock.Mode.BATTERY || target.getMode() == TechNodeBlock.Mode.ENERGY_LAMP
             : target.getMode() == TechNodeBlock.Mode.ENERGY_LAMP;
-        if (!allowed) return 0;
+        if (allowed) consumers.add(pos.immutable());
+    }
+
+    private static int transferToConsumer(Level level, BlockPos pos, TechNodeBlockEntity source) {
+        if (source.getEnergy() <= 0) return 0;
+        BlockEntity entity = level.getBlockEntity(pos);
+        if (!(entity instanceof TechNodeBlockEntity target)) return 0;
         int accepted = target.receiveEnergy(Math.min(source.getEnergy(), MAX_ENERGY_PER_CONSUMER));
         source.extractEnergy(accepted);
         return accepted;
