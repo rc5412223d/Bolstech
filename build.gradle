@@ -38,9 +38,11 @@ java {
     withSourcesJar()
 }
 
+def projectName = project.name
 jar {
+    inputs.property "projectName", projectName
     from("LICENSE") {
-        rename { "${it}_${project.archives_base_name}" }
+        rename { "${it}_${projectName}" }
     }
 }
 
